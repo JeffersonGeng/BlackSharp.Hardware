@@ -117,10 +117,47 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
             // Assert
             Assert.IsTrue(NvmeProbe.TryPopulateStandardNvmeData(device, io));
 
-            Assert.AreEqual(14         , calls                    );
+            Assert.AreEqual(10         , calls                    );
             Assert.AreEqual((ulong)1000, device.Nvme.NamespaceSize);
 
             Assert.IsTrue(device.SupportsSmart);
+        }
+
+        /// <summary>
+        /// Verifies that Windows SMART refresh starts at offset zero without probing other offsets.
+        /// </summary>
+        [TestMethod]
+        [DataRow("solidnvm")]
+        [DataRow("stornvme")]
+        [DataRow("unknown")]
+        public void WindowsSmartRefreshUsesZeroLogPageOffset(string service)
+        {
+            var device = CreateDevice();
+            device.Controller.Service = service;
+
+            var log = StorageTestData.CreateNvmeSmartLog(percentageUsed: 44);
+            var io  = new StorageProbeTestIoControl();
+            var calls = 0;
+
+            io.RawIoControlHandler = (
+                SafeFileHandle handle,
+                byte[] request,
+                byte[] response,
+                out int bytesReturned) =>
+            {
+                calls++;
+                var protocol = ReadNvmeProtocol(request);
+                Assert.AreEqual(2u, protocol.DataType);
+                Assert.AreEqual(2u, protocol.ProtocolDataRequestValue);
+                Assert.AreEqual(0u, protocol.ProtocolDataRequestSubValue);
+                bytesReturned = WriteNvmeResponse(request, response, log);
+
+                return true;
+            };
+
+            Assert.IsTrue(NvmeProbe.TryRefreshStandardNvmeSmartLog(device, io));
+            Assert.AreEqual(1, calls);
+            CollectionAssert.AreEqual(log, device.Nvme.SmartLogData);
         }
 
         /// <summary>

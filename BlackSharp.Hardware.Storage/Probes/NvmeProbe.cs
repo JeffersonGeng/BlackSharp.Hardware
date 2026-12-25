@@ -312,10 +312,18 @@ namespace BlackSharp.Hardware.Storage.Probes
                 ? StorageProbeIoScope.DeferError(ioControl, WindowsStorageIoControl.ErrorIoDevice)
                 : null;
 
-            // Some Micron controllers accept the SMART query with namespace 0.
-            var ok = TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDAll , out smartLogData)
+            // Linux maps the subvalue to NSID. Windows Get Log Page uses a byte offset.
+            bool ok;
+            if (ioControl is LinuxStorageIoControl)
+            {
+                ok = TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDAll , out smartLogData)
                   || TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDOne , out smartLogData)
                   || TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDZero, out smartLogData);
+            }
+            else
+            {
+                ok = TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, 0u, out smartLogData);
+            }
 
             if (ok)
             {

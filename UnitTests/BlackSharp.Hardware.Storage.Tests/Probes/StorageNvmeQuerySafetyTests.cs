@@ -96,8 +96,8 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
             Assert.IsFalse(discovered);
             Assert.IsFalse(refreshed);
 
-            Assert.AreEqual(10, queriedProperties.Count(property => property == AdapterProtocolProperty));
-            Assert.AreEqual(allowDeviceQuery ? 10 : 0, queriedProperties.Count(property => property == DeviceProtocolProperty));
+            Assert.AreEqual(6, queriedProperties.Count(property => property == AdapterProtocolProperty));
+            Assert.AreEqual(allowDeviceQuery ? 6 : 0, queriedProperties.Count(property => property == DeviceProtocolProperty));
         }
 
         /// <summary>
@@ -162,7 +162,7 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
             Assert.AreEqual("disk", clone.Controller.Service);
             Assert.AreNotEqual(StorageControllerFamily.IntelRst, clone.Controller.Family);
 
-            CollectionAssert.AreEqual(new[] { AdapterProtocolProperty, AdapterProtocolProperty, AdapterProtocolProperty }, queriedProperties);
+            CollectionAssert.AreEqual(new[] { AdapterProtocolProperty }, queriedProperties);
         }
 
         /// <summary>
@@ -209,17 +209,17 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
             // Assert
             Assert.AreSame(plan, device.ProbePlan);
 
-            CollectionAssert.AreEqual(new[] { AdapterProtocolProperty, AdapterProtocolProperty, AdapterProtocolProperty }, queriedProperties);
+            CollectionAssert.AreEqual(new[] { AdapterProtocolProperty }, queriedProperties);
         }
 
         /// <summary>
-        /// Verifies that the original SMART query sequence reaches the last fallback after I/O device errors.
+        /// Verifies that the zero-offset SMART query reaches the device fallback after I/O device errors.
         /// </summary>
         /// <param name="refreshOnly">Whether to run a SMART refresh or a full probe.</param>
         [TestMethod]
         [DataRow(false)]
         [DataRow(true)]
-        public void StandardNvmeSmartReachesLastFallbackAfterIoDeviceErrors(bool refreshOnly)
+        public void StandardNvmeSmartUsesZeroOffsetForDeviceFallback(bool refreshOnly)
         {
             // Arrange
             const uint dataTypeLogPage = 2;
@@ -284,12 +284,10 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
             int[] expectedProperties =
             [
                 AdapterProtocolProperty, DeviceProtocolProperty,
-                AdapterProtocolProperty, DeviceProtocolProperty,
-                AdapterProtocolProperty, DeviceProtocolProperty,
             ];
 
             CollectionAssert.AreEqual(expectedProperties, queriedProperties);
-            CollectionAssert.AreEqual(new[] { uint.MaxValue, uint.MaxValue, 1u, 1u, 0u, 0u }, queriedSubValues);
+            CollectionAssert.AreEqual(new[] { 0u, 0u }, queriedSubValues);
             CollectionAssert.AreEqual(log, device.Nvme.SmartLogData);
         }
 
