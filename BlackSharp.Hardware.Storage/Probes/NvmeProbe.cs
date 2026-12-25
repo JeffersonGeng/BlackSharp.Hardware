@@ -312,6 +312,12 @@ namespace BlackSharp.Hardware.Storage.Probes
                 ? StorageProbeIoScope.DeferError(ioControl, WindowsStorageIoControl.ErrorIoDevice)
                 : null;
 
+            // Nonzero log page offsets can trigger controller errors on solidnvm (P44 Pro).
+            if (string.Equals(device.Controller?.Service, "solidnvm", System.StringComparison.OrdinalIgnoreCase))
+            {
+                return TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, 0u, out smartLogData);
+            }
+
             // Some Micron controllers accept the SMART query with namespace 0.
             var ok = TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDAll , out smartLogData)
                   || TryStorageQueryNvmeData(ioControl, handle, allowDeviceQuery, NvmeDataTypeLogPage, NvmeLogPageSmartHealthInformation, NvmeNamespaceIDOne , out smartLogData)

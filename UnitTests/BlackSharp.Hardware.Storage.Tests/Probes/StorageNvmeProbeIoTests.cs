@@ -124,6 +124,40 @@ namespace BlackSharp.Hardware.Storage.Tests.Probes
         }
 
         /// <summary>
+        /// Verifies that Solidigm SMART refresh starts at offset zero without probing other offsets.
+        /// </summary>
+        [TestMethod]
+        public void SolidigmSmartRefreshUsesZeroLogPageOffset()
+        {
+            var device = CreateDevice();
+            device.Controller.Service = "SolidNvm";
+
+            var log = StorageTestData.CreateNvmeSmartLog(percentageUsed: 44);
+            var io  = new StorageProbeTestIoControl();
+            var calls = 0;
+
+            io.RawIoControlHandler = (
+                SafeFileHandle handle,
+                byte[] request,
+                byte[] response,
+                out int bytesReturned) =>
+            {
+                calls++;
+                var protocol = ReadNvmeProtocol(request);
+                Assert.AreEqual(2u, protocol.DataType);
+                Assert.AreEqual(2u, protocol.ProtocolDataRequestValue);
+                Assert.AreEqual(0u, protocol.ProtocolDataRequestSubValue);
+                bytesReturned = WriteNvmeResponse(request, response, log);
+
+                return true;
+            };
+
+            Assert.IsTrue(NvmeProbe.TryRefreshStandardNvmeSmartLog(device, io));
+            Assert.AreEqual(1, calls);
+            CollectionAssert.AreEqual(log, device.Nvme.SmartLogData);
+        }
+
+        /// <summary>
         /// Verifies that standard NVMe SMART refresh updates telemetry.
         /// </summary>
         [TestMethod]
